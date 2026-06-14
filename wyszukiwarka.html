@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="pl">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Wyszukiwarka Geo</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <style>
+    :root {
+      --bg: #0f1113;
+      --card: #161718;
+      --muted: #9aa0a6;
+      --accent: #bfc4c8;
+      --glass: rgba(255, 255, 255, 0.03);
+      --glass-2: rgba(255, 255, 255, 0.02);
+      --success: #6bd389;
+      --danger: #ff6b6b;
+      --radius: 12px;
+    }
+
+    * {
+      box-sizing: border-box
+    }
+
+    html,
+    body {
+      height: 100%;
+      margin: 0;
+      background: linear-gradient(180deg, #0b0c0d 0%, #0f1113 100%);
+      color: #e6e6e6;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 20px;
+      height: 100vh;
+      padding: 20px
+    }
+
+    .panel {
+      background: linear-gradient(180deg, var(--card), #121314);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, .7);
+      backdrop-filter: blur(6px);
+      display: flex;
+      flex-direction: column;
+      gap: 12px
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px
+    }
+
+    .logo {
+      width: 48px;
+      height: 48px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #2b2d2f, #1b1d1f);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, .6) inset;
+    }
+
+    .title {
+      font-weight: 700;
+      font-size: 18px
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 13px
+    }
+
+    .search-row {
+      display: flex;
+      gap: 10px;
+      align-items: center
+    }
+
+    .input {
+      flex: 1;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.03);
+      background: transparent;
+      color: #e6e6e6;
+      outline: none;
+      font-size: 14px;
+      transition: box-shadow .18s ease;
+    }
+
+    .input:focus {
+      box-shadow: 0 6px 18px rgba(0, 0, 0, .6), 0 0 0 4px rgba(185, 190, 195, 0.03)
+    }
+
+    .btn {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: none;
+      background: #232425;
+      color: var(--muted);
+      cursor: pointer;
+      font-weight: 700;
+      letter-spacing: .4px;
+      transition: transform .12s ease, background .12s ease;
+    }
+
+    .btn:hover {
+      transform: translateY(-2px);
+      background: #2b2d2f
+    }
+
+    .hint {
+      color: var(--muted);
+      font-size: 13px
+    }
+
+    .results {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow: auto;
+      padding-right: 6px
+    }
+
+    .result {
+      padding: 12px;
+      border-radius: 10px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.01), rgba(255, 255, 255, 0.00));
+      border: 1px solid var(--glass-2);
+      cursor: pointer;
+      transition: transform .12s ease, background .12s
+    }
+
+    .result:hover {
+      transform: translateY(-4px);
+      background: rgba(255, 255, 255, 0.02)
+    }
+
+    .result-title {
+      font-weight: 700
+    }
+
+    .result-sub {
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 6px
+    }
+
+    .controls {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-top: 6px
+    }
+
+    .small {
+      font-size: 13px;
+      color: var(--muted)
+    }
+
+    .favorites {
+      margin-top: 8px;
+      border-top: 1px dashed rgba(255, 255, 255, 0.02);
+      padding-top: 10px
+    }
+
+    .fav-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.01);
+      border: 1px solid rgba(255, 255, 255, 0.02)
+    }
+
+    .fav-item button {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      cursor: pointer
+    }
+
+    .map-wrap {
+      position: relative;
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, .7)
+    }
+
+    #map {
+      width: 100%;
+      height: 100%
+    }
+
+    .info-card {
+      position: absolute;
+      right: 18px;
+      top: 18px;
+      background: rgba(18, 18, 18, 0.9);
+      padding: 12px;
+      border-radius: 10px;
+      color: var(--muted);
+      max-width: 360px;
+      z-index: 450
+    }
+
+    .planet {
+      position: absolute;
+      left: 50%;
+      top: 6%;
+      transform: translateX(-50%);
+      width: 180px;
+      height: 180px;
+      border-radius: 50%;
+      pointer-events: none;
+      opacity: 0.08;
+      z-index: 300;
+      mix-blend-mode: screen;
+      background: radial-gradient(circle at 30% 30%, #c7cbd0 0%, #9aa0a6 30%, #6b6e71 60%, #2b2d2f 100%);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6) inset;
+      animation: spin 28s linear infinite;
+      filter: blur(1px);
+    }
+
+    @keyframes spin {
+      from {
+        transform: translateX(-50%) rotate(0deg)
+      }
+
+      to {
+        transform: translateX(-50%) rotate(360deg)
+      }
+    }
+
+    /* loading spinner */
+    .loader {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 4px solid rgba(255, 255, 255, 0.06);
+      border-top-color: var(--accent);
+      animation: spin2 1s linear infinite
+    }
+
+    @keyframes spin2 {
+      to {
+        transform: rotate(360deg)
+      }
+    }
+
+    /* popup buttons */
+    .popup-btn {
+      display: inline-block;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: #232425;
+      color: var(--muted);
+      border: 1px solid rgba(255, 255, 255, 0.02);
+      cursor: pointer;
+      margin-right: 6px;
+      font-weight: 700
+    }
+
+    .popup-btn:hover {
+      background: #2b2d2f
+    }
+
+    /* responsive */
+    @media(max-width:980px) {
+      .app {
+        grid-template-columns: 1fr;
+        grid-auto-rows: auto;
+        padding: 12px
+      }
+
+      .panel {
+        order: 2
+      }
+
+      .map-wrap {
+        order: 1;
+        height: 60vh
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="app">
+    <aside class="panel" aria-label="Panel wyszukiwania">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" style="opacity:.9">
+            <circle cx="12" cy="12" r="10" stroke="#2f3133" stroke-width="1.2" fill="#1b1d1f" />
+            <path d="M6 12c2-3 6-5 10-4" stroke="#9aa0a6" stroke-width="1.2" stroke-linecap="round" />
+          </svg>
+        </div>
+        <div>
+          <div class="title">Wyszukiwarka Geo</div>
+          <div class="subtitle">Szybkie wyszukiwanie lokalizacji</div>
+        </div>
+      </div>
+
+      <div class="search-row" role="search">
+        <input id="q" class="input" placeholder="Szukaj miejscowości, adresu lub punktu orientacyjnego"
+          autocomplete="off" />
+        <button id="szukajBtn" class="btn" title="Szukaj">Szukaj</button>
+      </div>
+
+      <div class="hint small">Wyniki pojawiają się podczas pisania. Kliknij wynik, aby ustawić marker.</div>
+
+      <div id="wyniki" class="results" role="list" aria-live="polite"></div>
+
+      <div class="favorites">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div style="font-weight:700">Ulubione</div>
+          <button id="wyczyscUlubione" class="btn" style="padding:6px 8px;font-size:13px">Wyczyść</button>
+        </div>
+        <div id="listaUlubionych" style="margin-top:8px;display:flex;flex-direction:column;gap:8px"></div>
+      </div>
+
+      <div class="small" style="margin-top:8px;color:var(--muted)">Projekt stworzony przez Wiktor Zajda 3pr grupa 2</div>
+    </aside>
+
+    <main class="map-wrap" aria-label="Mapa">
+      <div class="planet" aria-hidden="true"></div>
+      <div id="map"></div>
+      <div id="info" class="info-card small">Brak wybranego miejsca</div>
+    </main>
+  </div>
+
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <script>
+    /* --- Konfiguracja (po polsku) --- */
+    const ADRES_NOMINATIM = 'https://nominatim.openstreetmap.org/search?format=json&limit=8&addressdetails=1&q=';
+    const OPÓŹNIENIE_DEBOUNCE_MS = 350;
+    const KLUCZ_ULUBIONE = 'ulubione_miejsca_v1';
+
+    /* --- Inicjalizacja mapy --- */
+    const mapa = L.map('map', { zoomControl: true, attributionControl: false }).setView([53.123, 18.000], 6);
+    const warstwaMapa = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(mapa);
+    const warstwaSatelita = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Esri' });
+    L.control.layers({ 'Mapa': warstwaMapa, 'Satelita': warstwaSatelita }, null, { collapsed: true }).addTo(mapa);
+
+    let znacznik = null;
+    let aktualneMiejsce = null;
+
+    /* --- Pomocnicze funkcje po polsku --- */
+    function stworzElement(tag, klasa, html) { const e = document.createElement(tag); if (klasa) e.className = klasa; if (html !== undefined) e.innerHTML = html; return e; }
+    function zabezpieczHtml(s) { return String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
+    function pokazInfo(html) { document.getElementById('info').innerHTML = html; }
+
+    /* --- Ulubione (localStorage) --- */
+    function zaladujUlubione() { try { return JSON.parse(localStorage.getItem(KLUCZ_ULUBIONE) || '[]'); } catch (e) { return []; } }
+    function zapiszUlubione(lista) { localStorage.setItem(KLUCZ_ULUBIONE, JSON.stringify(lista)); renderujUlubione(); }
+    function dodajDoUlubionych(miejsce) { const lista = zaladujUlubione(); if (lista.find(p => p.place_id === miejsce.place_id)) return; lista.unshift(miejsce); zapiszUlubione(lista); }
+    function usunZUlubionych(place_id) { let lista = zaladujUlubione(); lista = lista.filter(p => p.place_id !== place_id); zapiszUlubione(lista); }
+    function wyczyscUlubione() { localStorage.removeItem(KLUCZ_ULUBIONE); renderujUlubione(); }
+    function renderujUlubione() {
+      const kontener = document.getElementById('listaUlubionych'); kontener.innerHTML = '';
+      const lista = zaladujUlubione();
+      if (!lista.length) { kontener.innerHTML = '<div class="small" style="color:var(--muted)">Brak ulubionych</div>'; return; }
+      lista.forEach(p => {
+        const w = stworzElement('div', 'fav-item');
+        const lewy = stworzElement('div', '', '<div style="font-weight:700">' + zabezpieczHtml(p.display_name.split(',')[0]) + '</div><div class="small">' + zabezpieczHtml(p.display_name) + '</div>');
+        const prawy = stworzElement('div', '');
+        const pokazBtn = stworzElement('button', '', '▶'); pokazBtn.title = 'Pokaż na mapie'; pokazBtn.onclick = () => ustawMarker(p.lat, p.lon, p.display_name);
+        const usunBtn = stworzElement('button', '', '✕'); usunBtn.title = 'Usuń'; usunBtn.onclick = () => usunZUlubionych(p.place_id);
+        prawy.appendChild(pokazBtn); prawy.appendChild(usunBtn);
+        w.appendChild(lewy); w.appendChild(prawy);
+        kontener.appendChild(w);
+      });
+    }
+
+    /* --- Marker i popup --- */
+    function ustawMarker(lat, lon, etykieta, obiektMiejsca) {
+      if (znacznik) mapa.removeLayer(znacznik);
+      znacznik = L.marker([lat, lon]).addTo(mapa);
+      mapa.setView([lat, lon], 15, { animate: true });
+      aktualneMiejsce = obiektMiejsca || { lat, lon, display_name: etykieta };
+      pokazInfo(`<strong style="color:#fff">${zabezpieczHtml(etykieta)}</strong><br><span class="small">Lat: ${parseFloat(lat).toFixed(6)} Lon: ${parseFloat(lon).toFixed(6)}</span>`);
+      const zawartosc = document.createElement('div');
+      zawartosc.innerHTML = `<div style="margin-bottom:8px;font-weight:700">${zabezpieczHtml(etykieta)}</div>`;
+      const btnUlubione = document.createElement('button'); btnUlubione.className = 'popup-btn'; btnUlubione.textContent = 'Dodaj do ulubionych';
+      btnUlubione.onclick = () => { dodajDoUlubionych(Object.assign({ place_id: Date.now() }, aktualneMiejsce)); btnUlubione.textContent = 'Dodano'; setTimeout(() => btnUlubione.textContent = 'Dodaj do ulubionych', 1200); };
+      const btnKopiuj = document.createElement('button'); btnKopiuj.className = 'popup-btn'; btnKopiuj.textContent = 'Kopiuj współrzędne';
+      btnKopiuj.onclick = () => { navigator.clipboard?.writeText(`${lat}, ${lon}`); btnKopiuj.textContent = 'Skopiowano'; setTimeout(() => btnKopiuj.textContent = 'Kopiuj współrzędne', 1200); };
+      const btnSatelita = document.createElement('button'); btnSatelita.className = 'popup-btn'; btnSatelita.textContent = 'Pokaż satelitę';
+      btnSatelita.onclick = () => { if (mapa.hasLayer(warstwaSatelita)) { mapa.removeLayer(warstwaSatelita); btnSatelita.textContent = 'Pokaż satelitę'; } else { warstwaSatelita.addTo(mapa); btnSatelita.textContent = 'Ukryj satelitę'; } };
+      zawartosc.appendChild(btnUlubione); zawartosc.appendChild(btnKopiuj); zawartosc.appendChild(btnSatelita);
+      znacznik.bindPopup(zawartosc).openPopup();
+    }
+
+    /* --- Wyszukiwanie z debounce --- */
+    let timerDebounce = null;
+    const pole = document.getElementById('q');
+    pole.addEventListener('input', () => {
+      clearTimeout(timerDebounce);
+      const q = pole.value.trim();
+      if (!q) { document.getElementById('wyniki').innerHTML = ''; return; }
+      timerDebounce = setTimeout(() => wykonajWyszukiwanie(q), OPÓŹNIENIE_DEBOUNCE_MS);
+    });
+    document.getElementById('szukajBtn').addEventListener('click', () => {
+      const q = pole.value.trim(); if (q) wykonajWyszukiwanie(q);
+    });
+    pole.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); const q = pole.value.trim(); if (q) wykonajWyszukiwanie(q); } });
+
+    async function wykonajWyszukiwanie(q) {
+      const kontener = document.getElementById('wyniki');
+      kontener.innerHTML = `<div style="display:flex;gap:10px;align-items:center;padding:12px"><div class="loader" aria-hidden="true"></div><div class="small">Szukam…</div></div>`;
+      try {
+        const odpowiedz = await fetch(ADRES_NOMINATIM + encodeURIComponent(q), { headers: { 'Accept': 'application/json' } });
+        if (!odpowiedz.ok) throw new Error('HTTP ' + odpowiedz.status);
+        const dane = await odpowiedz.json();
+        renderujWyniki(dane);
+      } catch (err) {
+        console.error(err);
+        kontener.innerHTML = `<div class="small" style="color:var(--danger)">Błąd wyszukiwania.</div>`;
+      }
+    }
+
+    function renderujWyniki(lista) {
+      const kontener = document.getElementById('wyniki'); kontener.innerHTML = '';
+      if (!lista || lista.length === 0) { kontener.innerHTML = '<div class="small" style="padding:12px;color:var(--muted)">Brak wyników</div>'; return; }
+      lista.forEach(it => {
+        const r = stworzElement('div', 'result');
+        const tytul = zabezpieczHtml(it.display_name.split(',')[0]);
+        r.innerHTML = `<div class="result-title">${tytul}</div><div class="result-sub">${zabezpieczHtml(it.display_name)}</div>`;
+        r.onclick = () => ustawMarker(it.lat, it.lon, it.display_name, it);
+        kontener.appendChild(r);
+      });
+    }
+
+    /* --- Inicjalizacja ulubionych i przycisków --- */
+    document.getElementById('wyczyscUlubione').addEventListener('click', () => { if (confirm('Wyczyścić wszystkie ulubione?')) wyczyscUlubione(); });
+    renderujUlubione();
+
+    /* --- Kliknięcie mapy dodaje marker --- */
+    mapa.on('click', e => ustawMarker(e.latlng.lat, e.latlng.lng, 'Ręcznie dodany punkt'));
+
+    /* --- Startowy komunikat i focus --- */
+    pokazInfo('<strong>Witaj</strong><br><span class="small">Wpisz nazwę miejsca po lewej, kliknij wynik lub mapę. Możesz zapisać ulubione.</span>');
+    pole.focus();
+  </script>
+</body>
+
+</html>
